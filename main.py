@@ -121,7 +121,8 @@ def main():
 
         elif opcao == "nivel2":
             path_nivel2 = os.path.join(TELAS_DIR, "jogonivel2partitura.py")
-            subprocess.run([sys.executable, path_nivel2], cwd=TELAS_DIR)
+            # Passa o nome do jogador como argumento para evitar segunda tela de identificação
+            subprocess.run([sys.executable, path_nivel2, nome_jogador], cwd=TELAS_DIR)
             # Restaura a tela após encerramento do nível
             pygame.init()
             tela = pygame.display.set_mode((LARGURA, ALTURA))

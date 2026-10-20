@@ -18,8 +18,11 @@ except:
     serial_port = None
     arduino_conectado = False
 
-# MENU
-nome_jogador = menu()
+# MENU: usa nome passado via argumento (main.py) ou solicita via tela se executado diretamente
+if len(sys.argv) > 1:
+    nome_jogador = sys.argv[1]
+else:
+    nome_jogador = menu()
 
 LARGURA, ALTURA = 1100, 650
 tela = pygame.display.set_mode((LARGURA,ALTURA))
@@ -28,8 +31,12 @@ pygame.display.set_caption("Drum Trainer PRO")
 clock = pygame.time.Clock()
 
 # FONTES
-fonte = pygame.font.SysFont("arial",26, bold=True)
-fonte_titulo = pygame.font.SysFont("arial",70, bold=True)
+fonte = pygame.font.SysFont("arial", 26, bold=True)
+fonte_titulo = pygame.font.SysFont("arial", 70, bold=True)
+fonte_menu_titulo = pygame.font.SysFont("arial", 42, bold=True)
+fonte_menu_opcao = pygame.font.SysFont("arial", 22, bold=True)
+fonte_menu_sub = pygame.font.SysFont("arial", 18, bold=True)
+fonte_pad = pygame.font.SysFont("arial", 14, bold=True)
 
 # DESEMPENHO
 desempenho = []
@@ -55,23 +62,98 @@ def avaliar_tempo(diferenca):
     else:
         return "TARDE"
 
-#ESCOLHER MODO
+# NOMES VISUAIS DOS INSTRUMENTOS (padronizados em PT-BR)
+NOMES_INST = {
+    "A": "BUMBO",
+    "D": "CAIXA",
+    "G": "TOM",
+    "K": "PRATO"
+}
+
+# HELPER: texto com sombra e borda dupla (padrão visual do sistema)
+def _texto_est(txt, f, cor, borda, sombra, x, y):
+    tela.blit(f.render(txt, True, sombra), (x + 4, y + 4))
+    tela.blit(f.render(txt, True, borda), (x + 2, y + 2))
+    tela.blit(f.render(txt, True, cor), (x, y))
+
+# ESCOLHER MODO — tela padronizada com o visual do sistema
 def escolher_modo():
+    tempo = 0
+    AMARELO = (255, 220, 0)
+    AZUL    = (0, 170, 255)
+    VERDE   = (0, 255, 120)
+    CINZA   = (20, 20, 35)
+    BRANCO_L = (255, 255, 255)
+    PRETO_L  = (0, 0, 0)
+
     while True:
-        tela.fill((0,0,0))
+        clock.tick(60)
+        tempo += 0.05
 
-        titulo = fonte_titulo.render("ESCOLHA O MODO", True, (255,255,255))
-        tela.blit(titulo, (250,150))
+        # fundo gradiente
+        for y in range(ALTURA):
+            cor = (5, 5 + y // 20, 15 + y // 18)
+            pygame.draw.line(tela, cor, (0, y), (LARGURA, y))
 
-        op1 = fonte.render("1 - Teclado", True, (0,255,120))
-        op2 = fonte.render("2 - Bateria (Arduino)", True, (0,170,255))
+        # barra superior
+        barra = pygame.Surface((LARGURA, 90), pygame.SRCALPHA)
+        barra.fill((15, 15, 25, 220))
+        tela.blit(barra, (0, 0))
+        pygame.draw.line(tela, (60, 60, 90), (0, 90), (LARGURA, 90), 2)
 
-        tela.blit(op1, (450,320))
-        tela.blit(op2, (450,370))
+        # título animado
+        deslocamento_y = int(math.sin(tempo) * 6)
+        titulo_txt = "ESCOLHA O MODO DE CONTROLE"
+        largura_t = fonte_menu_titulo.size(titulo_txt)[0]
+        _texto_est(titulo_txt, fonte_menu_titulo, AMARELO, PRETO_L, BRANCO_L,
+                   (LARGURA - largura_t) // 2, 18 + deslocamento_y)
 
-        if not arduino_conectado:
-            aviso = fonte.render("Arduino não conectado!", True, (255,0,0))
-            tela.blit(aviso, (400,450))
+        # subtítulo com nome do jogador
+        sub_txt = f"Bem-vindo(a), {nome_jogador}!"
+        largura_s = fonte_menu_sub.size(sub_txt)[0]
+        _texto_est(sub_txt, fonte_menu_sub, AZUL, PRETO_L, PRETO_L,
+                   (LARGURA - largura_s) // 2, 105)
+
+        x_box = (LARGURA - 520) // 2
+
+        # ─── Botão 1 — TECLADO ───
+        rect_tec = pygame.Rect(x_box, 170, 520, 110)
+        pygame.draw.rect(tela, (15, 30, 20), rect_tec, border_radius=16)
+        pygame.draw.rect(tela, VERDE, rect_tec, 2, border_radius=16)
+
+        _texto_est("1 - TECLADO", fonte_menu_titulo, VERDE, PRETO_L, PRETO_L,
+                   x_box + 30, 190)
+
+        detalhes_tec = "Teclas:  A = Bumbo  |  D = Caixa  |  G = Tom  |  K = Prato"
+        _texto_est(detalhes_tec, fonte_menu_sub, BRANCO_L, PRETO_L, PRETO_L,
+                   x_box + 20, 240)
+
+        # ─── Botão 2 — BATERIA / ARDUINO ───
+        cor_arduino = AZUL if arduino_conectado else (100, 100, 120)
+        rect_ard = pygame.Rect(x_box, 310, 520, 110)
+        pygame.draw.rect(tela, (10, 20, 35) if arduino_conectado else (20, 20, 30), rect_ard, border_radius=16)
+        pygame.draw.rect(tela, cor_arduino, rect_ard, 2, border_radius=16)
+
+        _texto_est("2 - BATERIA (ARDUINO)", fonte_menu_titulo, cor_arduino, PRETO_L, PRETO_L,
+                   x_box + 30, 328)
+
+        if arduino_conectado:
+            status_txt = "Arduino conectado  ✓"
+            _texto_est(status_txt, fonte_menu_sub, VERDE, PRETO_L, PRETO_L, x_box + 20, 378)
+        else:
+            # aviso de aviso com fundo destacado
+            pygame.draw.rect(tela, (40, 10, 10), (x_box + 15, 372, 490, 30), border_radius=8)
+            aviso_txt = "Arduino não conectado — opção indisponível"
+            _texto_est(aviso_txt, fonte_menu_sub, (255, 80, 80), PRETO_L, PRETO_L, x_box + 20, 378)
+
+        # ─── Botão ESC — Sair ───
+        rect_esc = pygame.Rect(x_box, 450, 520, 55)
+        pygame.draw.rect(tela, (25, 15, 15), rect_esc, border_radius=12)
+        pygame.draw.rect(tela, (180, 60, 60), rect_esc, 2, border_radius=12)
+        txt_esc = "ESC - Sair"
+        larg_esc = fonte_menu_opcao.size(txt_esc)[0]
+        _texto_est(txt_esc, fonte_menu_opcao, (255, 80, 80), PRETO_L, PRETO_L,
+                   (LARGURA - larg_esc) // 2, 465)
 
         pygame.display.flip()
 
@@ -86,6 +168,9 @@ def escolher_modo():
                 if evento.key == pygame.K_2:
                     if arduino_conectado:
                         return "arduino"
+                if evento.key == pygame.K_ESCAPE:
+                    pygame.quit()
+                    sys.exit()
 
 modo_entrada = escolher_modo()
 
@@ -200,6 +285,11 @@ def desenhar_pads():
 
         if pad["anim"] > 0:
             pad["anim"] -= 2
+
+        # Rótulo do instrumento em PT-BR abaixo do pad
+        nome_pad = NOMES_INST.get(inst, inst)
+        rot = fonte_pad.render(nome_pad, True, BRANCO)
+        tela.blit(rot, (pad["x"] - rot.get_width() // 2, pad["y"] + 42))
 
 # HUD
 def desenhar_hud():
