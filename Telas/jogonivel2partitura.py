@@ -65,6 +65,12 @@ dados_tempo = {
     "K": []
 }
 
+# FREQUENCIA DE ACERTOS E ERROS POR INSTRUMENTO
+dados_frequencia = {
+    inst: {"acerto": 0, "fora_tempo": 0, "passou_direto": 0}
+    for inst in ["D", "G", "A", "K"]
+}
+
 def avaliar_tempo(diferenca):
     if abs(diferenca) <= 15:
         return "PERFEITO"
@@ -446,7 +452,8 @@ def tela_final():
                     cedo,
                     tarde,
                     erros_tempo,
-                    dados_tempo
+                    dados_tempo,
+                    dados_frequencia
                 )
                 # SAIR
                 if evento.key == pygame.K_ESCAPE:
@@ -698,6 +705,7 @@ while rodando:
             contador = 0
 
         nota_alvo = min(notas, key=lambda n: abs(n["x"] - LINHA_EXEC)) if notas else None
+        toque_consumido = False
 
         for nota in notas[:]:
             nota["x"] -= velocidade
@@ -708,6 +716,7 @@ while rodando:
                 if toque and nota == nota_alvo and dist < 40:
 
                     pads[nota["inst"]]["anim"] = 8
+                    toque_consumido = True
 
                     if toque == nota["inst"]:
 
@@ -716,6 +725,7 @@ while rodando:
 
                         # SALVA O TEMPO REAL DO INSTRUMENTO
                         dados_tempo[nota["inst"]].append(diferenca)
+                        dados_frequencia[nota["inst"]]["acerto"] += 1
 
                         resultado_tempo = avaliar_tempo(diferenca)
 
@@ -743,9 +753,10 @@ while rodando:
                             feedback_texto = "INCRIVEL"
 
                     else:
-                        #erro registrado
+                        #erro registrado (fora de tempo / instrumento incorreto)
                         desempenho.append("ERRO")
                         erros_tempo += 1
+                        dados_frequencia[nota["inst"]]["fora_tempo"] += 1
 
                         combo = 0
                         erros += 1
@@ -757,9 +768,10 @@ while rodando:
 
                 elif nota["x"] < LINHA_EXEC - 40:
 
-                    #erro por perder nota
+                    #erro por perder nota (passou direto)
                     desempenho.append("ERRO")
                     erros_tempo += 1
+                    dados_frequencia[nota["inst"]]["passou_direto"] += 1
 
                     erros += 1
                     combo = 0
@@ -770,6 +782,9 @@ while rodando:
 
             if nota["x"] < -50:
                 notas.remove(nota)
+
+        if toque and not toque_consumido and toque in dados_frequencia:
+            dados_frequencia[toque]["fora_tempo"] += 1
 
         if erros >= max_erros:
             game_over_flag = True
@@ -824,12 +839,16 @@ while rodando:
             tarde = 0
             erros_tempo = 0
 
-            # RESET DOS DADOS TEMPORAIS
+            # RESET DOS DADOS TEMPORAIS E FREQUENCIA
             dados_tempo = {
                 "A": [],
                 "D": [],
                 "G": [],
                 "K": []
+            }
+            dados_frequencia = {
+                inst: {"acerto": 0, "fora_tempo": 0, "passou_direto": 0}
+                for inst in ["D", "G", "A", "K"]
             }
 
     for y in linhas:
