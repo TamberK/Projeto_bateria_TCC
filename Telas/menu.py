@@ -6,10 +6,10 @@ pygame.init()
 
 LARGURA, ALTURA = 1100, 650
 tela = pygame.display.set_mode((LARGURA, ALTURA))
-pygame.display.set_caption("Drum Trainer PRO - Menu")
+pygame.display.set_caption("MR Pauxis Music Groove - Menu")
 
 fonte = pygame.font.SysFont("arial", 28, bold=True)
-fonte_titulo = pygame.font.SysFont("arial", 80, bold=True)
+fonte_titulo = pygame.font.SysFont("arial", 66, bold=True)
 fonte_ranking = pygame.font.SysFont("arial", 22, bold=True)
 
 BRANCO = (255,255,255)
@@ -17,6 +17,8 @@ PRETO = (0,0,0)
 AMARELO = (255,220,0)
 VERDE = (0,255,120)
 AZUL = (0,170,255)
+VERMELHO = (240,50,50)
+AZUL_ESCURO = (15,35,75)
 
 OURO = (255,215,0)
 PRATA = (192,192,192)
@@ -109,7 +111,7 @@ def menu():
 
         # TÍTULO CENTRAL
         deslocamento_y = int(math.sin(tempo) * 8)
-        titulo = "DRUM TRAINER PRO"
+        titulo = "MR Pauxis Music Groove"
         largura = fonte_titulo.size(titulo)[0]
         x_titulo = (LARGURA - largura) // 2
 

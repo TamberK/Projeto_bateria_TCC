@@ -2,31 +2,42 @@ import pygame
 import sys
 import math
 import random
+import os
 import serial
 from menu import menu
 from desempenho import tela_desempenho
 from scores import salvar_score, carregar_scores
 
-
+# Inicializa o mixer com baixa latência ANTES de pygame.init()
+pygame.mixer.pre_init(44100, -16, 1, 512)
 pygame.init()
 
-#Configuração serial
-try:
-    serial_port = serial.Serial('COM3', 9600)
-    arduino_conectado = True
-except:
-    serial_port = None
-    arduino_conectado = False
-
-# MENU: usa nome passado via argumento (main.py) ou solicita via tela se executado diretamente
-if len(sys.argv) > 1:
+# MENU E MODO DE ENTRADA: obtidos via argumento (main.py) ou solicitados se executado diretamente
+if len(sys.argv) > 2:
     nome_jogador = sys.argv[1]
+    modo_entrada = sys.argv[2]
+elif len(sys.argv) > 1:
+    nome_jogador = sys.argv[1]
+    modo_entrada = None
 else:
     nome_jogador = menu()
+    modo_entrada = None
+
+# Configuração serial (inicializada apenas se o modo for Arduino)
+serial_port = None
+arduino_conectado = False
+
+if modo_entrada == "arduino":
+    try:
+        serial_port = serial.Serial('COM3', 9600)
+        arduino_conectado = True
+    except:
+        serial_port = None
+        arduino_conectado = False
 
 LARGURA, ALTURA = 1100, 650
 tela = pygame.display.set_mode((LARGURA,ALTURA))
-pygame.display.set_caption("Drum Trainer PRO")
+pygame.display.set_caption("MR Pauxis Music Groove")
 
 clock = pygame.time.Clock()
 
@@ -62,13 +73,33 @@ def avaliar_tempo(diferenca):
     else:
         return "TARDE"
 
-# NOMES VISUAIS DOS INSTRUMENTOS (padronizados em PT-BR)
+# NOMES VISUAIS DOS INSTRUMENTOS (atualizados)
 NOMES_INST = {
-    "A": "BUMBO",
-    "D": "CAIXA",
-    "G": "TOM",
-    "K": "PRATO"
+    "A": "CAIXA",
+    "D": "CHIMBAL",
+    "G": "TOM 1",
+    "K": "SURDO"
 }
+
+# ── CARREGAMENTO DE SONS ──────────────────────────────────────────────────────
+_SONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sons")
+_MAPA_SONS = {
+    "A": "caixa.wav",
+    "D": "chimbal.wav",
+    "G": "tom1.wav",
+    "K": "surdo.wav",
+}
+sons = {}
+for _codigo, _arq in _MAPA_SONS.items():
+    _caminho = os.path.join(_SONS_DIR, _arq)
+    if os.path.exists(_caminho):
+        sons[_codigo] = pygame.mixer.Sound(_caminho)
+        sons[_codigo].set_volume(0.85)
+
+def tocar_som(codigo):
+    """Reproduz o som do instrumento indicado (sem bloquear)."""
+    if codigo in sons:
+        sons[codigo].play()
 
 # HELPER: texto com sombra e borda dupla (padrão visual do sistema)
 def _texto_est(txt, f, cor, borda, sombra, x, y):
@@ -124,7 +155,7 @@ def escolher_modo():
         _texto_est("1 - TECLADO", fonte_menu_titulo, VERDE, PRETO_L, PRETO_L,
                    x_box + 30, 190)
 
-        detalhes_tec = "Teclas:  A = Bumbo  |  D = Caixa  |  G = Tom  |  K = Prato"
+        detalhes_tec = "Teclas:  S = Chimbal  |  F = Tom 1  |  H = Caixa  |  K = Surdo"
         _texto_est(detalhes_tec, fonte_menu_sub, BRANCO_L, PRETO_L, PRETO_L,
                    x_box + 20, 240)
 
@@ -172,7 +203,23 @@ def escolher_modo():
                     pygame.quit()
                     sys.exit()
 
-modo_entrada = escolher_modo()
+if modo_entrada is None:
+    try:
+        s_test = serial.Serial('COM3', 9600, timeout=0.01)
+        s_test.close()
+        arduino_conectado = True
+    except:
+        arduino_conectado = False
+
+    modo_entrada = escolher_modo()
+
+    if modo_entrada == "arduino":
+        try:
+            serial_port = serial.Serial('COM3', 9600)
+            arduino_conectado = True
+        except:
+            serial_port = None
+            arduino_conectado = False
 
 # CORES
 CORES = {
@@ -203,19 +250,19 @@ ESPACO = 34
 linhas = [BASE+i*ESPACO for i in range(5)]
 
 Y_POS = {
-    "A": linhas[0] - 5,
-    "D": linhas[1],
-    "G": linhas[2] + 5,
-    "K": linhas[4] + 10
+    "D": linhas[0],                       # Chimbal: primeira linha superior
+    "G": (linhas[0] + linhas[1]) // 2,    # Tom 1: primeiro espaço
+    "A": (linhas[1] + linhas[2]) // 2,    # Caixa: segundo espaço
+    "K": (linhas[2] + linhas[3]) // 2     # Surdo: terceiro espaço
 }
 
 LINHA_EXEC = 400
 
 # PADS
 pads = {
-    "A": {"x":420, "y":580, "anim":0},
-    "D": {"x":570, "y":580, "anim":0},
-    "G": {"x":720, "y":580, "anim":0},
+    "D": {"x":420, "y":580, "anim":0},
+    "G": {"x":570, "y":580, "anim":0},
+    "A": {"x":720, "y":580, "anim":0},
     "K": {"x":870, "y":580, "anim":0}
 }
 
@@ -243,26 +290,36 @@ def criar_nota():
         "tempo_alvo": pygame.time.get_ticks() + (LARGURA - LINHA_EXEC) / velocidade * 16
     })
 
-# DESENHAR NOTA
-def desenhar_nota(x,y,inst,status):
+# DESENHAR NOTA (FIGURAS MUSICAIS TRADICIONAIS COM HASTE)
+def desenhar_nota(x, y, inst, status):
     if status == "acerto":
-        cor = (0,255,120)
+        cor = (0, 255, 120)
     elif status == "erro":
-        cor = (255,70,70)
+        cor = (255, 70, 70)
     else:
-        cor = CORES[inst]  
+        cor = CORES[inst]
 
-    pygame.draw.circle(tela, cor, (int(x),int(y)), 11)
+    ix = int(x)
+    iy = int(y)
+    altura_haste = 30
+    espessura_haste = 3
 
-    if inst == "A":
-        pygame.draw.circle(tela, PRETO, (int(x),int(y)), 5)
-    elif inst == "D":
-        pygame.draw.line(tela, PRETO, (x-8,y),(x+8,y),3)
-    elif inst == "G":
-        pygame.draw.line(tela, PRETO, (x-8,y-8),(x+8,y+8),3)
-        pygame.draw.line(tela, PRETO, (x+8,y-8),(x-8,y+8),3)
-    elif inst == "K":
-        pygame.draw.circle(tela, PRETO, (int(x),int(y)), 3)
+    if inst == "D":
+        # Chimbal (D - amarelo): cabeça em X com haste vertical para cima
+        raio_x = 7
+        pygame.draw.line(tela, cor, (ix - raio_x, iy - raio_x), (ix + raio_x, iy + raio_x), 3)
+        pygame.draw.line(tela, cor, (ix - raio_x, iy + raio_x), (ix + raio_x, iy - raio_x), 3)
+        # Haste vertical conectada ao lado direito da cabeça
+        pygame.draw.line(tela, cor, (ix + raio_x, iy), (ix + raio_x, iy - altura_haste), espessura_haste)
+    else:
+        # Caixa (A - azul), Tom 1 (G - roxo) e Surdo (K - laranja): cabeça oval preenchida com haste vertical para cima
+        largura_oval = 18
+        altura_oval = 12
+        ret_oval = pygame.Rect(ix - largura_oval // 2, iy - altura_oval // 2, largura_oval, altura_oval)
+        pygame.draw.ellipse(tela, cor, ret_oval)
+        # Haste vertical conectada ao lado direito da cabeça oval
+        x_haste = ix + largura_oval // 2 - 1
+        pygame.draw.line(tela, cor, (x_haste, iy), (x_haste, iy - altura_haste), espessura_haste)
 
 # PADS
 def desenhar_pads():
@@ -617,10 +674,10 @@ while rodando:
 
         if modo_entrada == "teclado":
              if evento.type == pygame.KEYDOWN:
-                 if evento.key == pygame.K_a: toque = "A"
-                 if evento.key == pygame.K_d: toque = "D"
-                 if evento.key == pygame.K_g: toque = "G"
-                 if evento.key == pygame.K_k: toque = "K"
+                 if evento.key == pygame.K_s: toque = "D"; tocar_som("D")
+                 if evento.key == pygame.K_f: toque = "G"; tocar_som("G")
+                 if evento.key == pygame.K_h: toque = "A"; tocar_som("A")
+                 if evento.key == pygame.K_k: toque = "K"; tocar_som("K")
                 
     if modo_entrada == "arduino" and arduino_conectado:
         if serial_port.in_waiting > 0:
@@ -628,6 +685,7 @@ while rodando:
 
             if dado in ["A","D","G","K"]:
                 toque = dado
+                tocar_som(dado)
 
     #tempo do jogador
     tempo_jogador = pygame.time.get_ticks() if toque else None

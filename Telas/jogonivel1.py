@@ -3,16 +3,30 @@ import serial
 import random
 import sys
 import math
+import os
 
-# ===== SERIAL =====
+# ===== PARÂMETROS DE EXECUÇÃO (RECEBIDOS DE MAIN.PY) =====
+if len(sys.argv) > 2:
+    nome_jogador = sys.argv[1]
+    modo_entrada = sys.argv[2]
+elif len(sys.argv) > 1:
+    nome_jogador = sys.argv[1]
+    modo_entrada = "teclado"
+else:
+    nome_jogador = "Jogador"
+    modo_entrada = "teclado"
+
+# ===== SERIAL (INICIALIZADA APENAS SE O MODO FOR ARDUINO) =====
 arduino = None
-try:
-    arduino = serial.Serial("COM3", 9600)
-    arduino.timeout = 0.01
-except:
-    print("Arduino não conectado")
+if modo_entrada == "arduino":
+    try:
+        arduino = serial.Serial("COM3", 9600)
+        arduino.timeout = 0.01
+    except:
+        print("Arduino não conectado")
 
-# ===== PYGAME =====
+# ===== PYGAME & MIXER =====
+pygame.mixer.pre_init(44100, -16, 1, 512)
 pygame.init()
 
 LARGURA = 700
@@ -57,9 +71,9 @@ def texto_estilizado(txt, fonte_ref, cor, borda, sombra, x, y):
     tela.blit(borda_render, (x + 2, y + 2))
     tela.blit(render, (x, y))
 
-# ===== POSIÇÕES DO JOGO (CAIXA NA ESQUERDA, BUMBO NA DIREITA) =====
-COLUNA_B = 220  # Caixa (Esquerda)
-COLUNA_K = 420  # Bumbo (Direita)
+# ===== POSIÇÕES DO JOGO (CHIMBAL NA ESQUERDA, CAIXA NA DIREITA) =====
+COLUNA_B = 220  # Chimbal (Esquerda)
+COLUNA_K = 420  # Caixa (Direita)
 
 LARGURA_NOTA = 50
 ALTURA_NOTA = 20
@@ -85,7 +99,7 @@ dificuldade = 1
 CONFIG_DIFICULDADE = {
     1: {"spawn": 55, "vel_base": 5.0, "vel_max": 7.5, "vidas": 3},
     2: {"spawn": 35, "vel_base": 5.5, "vel_max": 9.0, "vidas": 5},
-    3: {"spawn": 25, "vel_base": 6.0, "vel_max": 11.0, "vidas": 10}
+    3: {"spawn": 27, "vel_base": 5.5, "vel_max": 9.5, "vidas": 10}
 }
 
 # ===== PADRÕES RÍTMICOS PARA O NÍVEL MÉDIO (SIMPLES - SEM SIMULTÂNEOS) =====
@@ -106,20 +120,40 @@ PADROES_MEDIO = [
     ["B", "K", "B", "B"]
 ]
 
-# ===== PADRÕES RÍTMICOS PARA O NÍVEL DIFÍCIL (VARIADOS - COM SIMULTÂNEOS) =====
+
+# ===== PADRÕES RÍTMICOS PARA O NÍVEL DIFÍCIL =====
+# B = CHIMBAL | K = CAIXA | KB = SIMULTÂNEO
+
 PADROES_DIFICIL = [
-    # Padrão 1: CAIXA, CAIXA, BUMBO, CAIXA
+    # Chimbal em sequência
+    ["B", "B", "B", "B"],
+
+    # Chimbal predominante com caixa no final
+    ["B", "B", "B", "K"],
+
+    # Chimbal com caixa intercalada
+    ["B", "K", "B", "B"],
+
+    # Chimbal com caixa em sequência alternada
     ["B", "B", "K", "B"],
-    # Padrão 2: BUMBO, BUMBO, CAIXA, CAIXA
-    ["K", "K", "B", "B"],
-    # Padrão 3: BUMBO, CAIXA, BUMBO, CAIXA
-    ["K", "B", "K", "B"],
-    # Padrão 4: CAIXA, BUMBO, CAIXA, BUMBO
+
+    # Chimbal e caixa simultâneos
+    ["B", "KB", "B", "B"],
+
+    # Chimbal seguido de simultâneo
+    ["B", "B", "KB", "B"],
+
+    # Sequência com duas caixas, menos frequente
     ["B", "K", "B", "K"],
-    # Padrão 5: BUMBO+CAIXA (simultâneo), CAIXA, BUMBO, CAIXA
-    ["KB", "B", "K", "B"],
-    # Padrão 6: BUMBO, CAIXA, BUMBO+CAIXA (simultâneo), CAIXA
-    ["K", "B", "KB", "B"]
+
+    # Somente chimbal
+    ["B", "B", "B", "B"],
+
+    # Caixa isolada, ocorrência rara
+    ["K", "B", "B", "B"],
+
+    # Alternância com simultâneo
+    ["B", "KB", "B", "K"]
 ]
 
 padrao_medio_atual = []
@@ -133,9 +167,27 @@ historico_toques = []
 
 # MAPA DE TECLAS (MANTIDO)
 MAPA_TECLAS = {
-    pygame.K_k: "K",  # Bumbo (Kick)
-    pygame.K_s: "B"   # Caixa (Snare)
+    pygame.K_k: "K",  # Caixa
+    pygame.K_s: "B"   # Chimbal
 }
+
+# ── CARREGAMENTO DE SONS ──────────────────────────────────────────────────────
+_SONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sons")
+_MAPA_SONS = {
+    "K": "caixa.wav",    # Caixa (Tecla K)
+    "B": "chimbal.wav",  # Chimbal (Tecla S)
+}
+sons = {}
+for _codigo, _arq in _MAPA_SONS.items():
+    _caminho = os.path.join(_SONS_DIR, _arq)
+    if os.path.exists(_caminho):
+        sons[_codigo] = pygame.mixer.Sound(_caminho)
+        sons[_codigo].set_volume(0.85)
+
+def tocar_som(codigo):
+    """Reproduz o som do instrumento indicado (sem bloquear)."""
+    if codigo in sons:
+        sons[codigo].play()
 
 # ===== PARTÍCULAS DO JOGO =====
 particulas = []
@@ -260,9 +312,14 @@ def tela_menu():
         pygame.draw.rect(tela, (20, 20, 35), (x_box, 150, 460, 130), border_radius=15)
         pygame.draw.rect(tela, AZUL, (x_box, 150, 460, 130), 2, border_radius=15)
 
-        texto_estilizado("CONTROLES DO TECLADO", fonte_media, AZUL, PRETO, PRETO, x_box + 105, 162)
-        texto_estilizado("• CAIXA   ->   Tecla S", fonte_media, BRANCO, PRETO, PRETO, x_box + 100, 205)
-        texto_estilizado("• BUMBO   ->   Tecla K", fonte_media, BRANCO, PRETO, PRETO, x_box + 100, 240)
+        if modo_entrada == "arduino":
+            texto_estilizado("CONTROLES: BATERIA FÍSICA", fonte_media, AZUL, PRETO, PRETO, x_box + 85, 162)
+            texto_estilizado("• CHIMBAL   ->   Sensor Chimbal", fonte_media, BRANCO, PRETO, PRETO, x_box + 80, 205)
+            texto_estilizado("• CAIXA     ->   Sensor Caixa", fonte_media, BRANCO, PRETO, PRETO, x_box + 80, 240)
+        else:
+            texto_estilizado("CONTROLES DO TECLADO", fonte_media, AZUL, PRETO, PRETO, x_box + 105, 162)
+            texto_estilizado("• CHIMBAL   ->   Tecla S", fonte_media, BRANCO, PRETO, PRETO, x_box + 100, 205)
+            texto_estilizado("• CAIXA   ->   Tecla K", fonte_media, BRANCO, PRETO, PRETO, x_box + 100, 240)
 
         # BOTÕES / OPÇÕES DO MENU
         # ENTER - INICIAR
@@ -496,7 +553,7 @@ while rodando:
         spawn = config_dif["spawn"]
         
         # Controle de velocidade com limite máximo por dificuldade
-        velocidade = min(config_dif["vel_max"], config_dif["vel_base"] + pontuacao * 0.008)
+        velocidade = min(config_dif["vel_max"], config_dif["vel_base"] + pontuacao * 0.006)
 
         # FUNDO AZUL ANIMADO DO JOGO (PRESERVADO INTACTO)
         for y in range(ALTURA):
@@ -518,14 +575,18 @@ while rodando:
             if evento.type == pygame.QUIT:
                 rodando = False
 
-            if evento.type == pygame.KEYDOWN:
-                if evento.key in MAPA_TECLAS:
-                    historico_toques.append({"tipo": MAPA_TECLAS[evento.key], "tempo": agora, "usado": False})
+            if modo_entrada == "teclado":
+                if evento.type == pygame.KEYDOWN:
+                    if evento.key in MAPA_TECLAS:
+                        tipo_toque = MAPA_TECLAS[evento.key]
+                        tocar_som(tipo_toque)
+                        historico_toques.append({"tipo": tipo_toque, "tempo": agora, "usado": False})
 
         # LEITURA ARDUINO
-        if arduino and arduino.in_waiting > 0:
+        if modo_entrada == "arduino" and arduino and arduino.in_waiting > 0:
             dado = arduino.readline().decode().strip()
             if dado in ["K", "B"]:
+                tocar_som(dado)
                 historico_toques.append({"tipo": dado, "tempo": agora, "usado": False})
 
         # MANTER APENAS INPUTS DENTRO DA JANELA TEMPORAL (120ms PARA SUPORTE A SIMULTÂNEOS)
@@ -620,9 +681,10 @@ while rodando:
         if pad_b_anim > 0:
             pad_b_anim -= 1
 
+
         # NORMAS VISUAIS DE IDENTIFICAÇÃO DOS INSTRUMENTOS
-        tela.blit(fonte.render("CAIXA", True, BRANCO), (COLUNA_B - 10, LINHA_ACERTO + 110))
-        tela.blit(fonte.render("BUMBO", True, BRANCO), (COLUNA_K - 15, LINHA_ACERTO + 110))
+        texto_estilizado("CHIMBAL", fonte_media, AMARELO, AZUL, PRETO, COLUNA_B - 25, LINHA_ACERTO + 110)
+        texto_estilizado("CAIXA", fonte_media, AMARELO, AZUL, PRETO, COLUNA_K - 15, LINHA_ACERTO + 110)
 
         # ===== HUD (INDICADORES DE VIDAS ORGANIZADOS EM 2 LINHAS DE 5) =====
         pygame.draw.rect(tela, (15, 15, 30), (0, 0, LARGURA, 80))

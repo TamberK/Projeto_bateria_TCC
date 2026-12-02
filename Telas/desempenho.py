@@ -1,4 +1,4 @@
-﻿import pygame
+import pygame
 import sys
 
 # =========================
@@ -36,424 +36,6 @@ def fundo(tela, largura, altura):
         )
 
 # =========================
-# TELA DO GRÁFICO
-# =========================
-
-def tela_grafico_temporal(
-        tela,
-        clock,
-        fonte,
-        fonte_titulo,
-        largura,
-        altura,
-        dados_tempo
-    ):
-
-    while True:
-
-        clock.tick(60)
-
-        # =========================
-        # FUNDO
-        # =========================
-
-        fundo(tela, largura, altura)
-
-        # EFEITO ESCURO CENTRAL
-        overlay = pygame.Surface((largura, altura), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 40))
-        tela.blit(overlay, (0,0))
-
-        # =========================
-        # PAINEL PRINCIPAL
-        # =========================
-
-        painel = pygame.Rect(80, 110, 940, 470)
-
-        pygame.draw.rect(
-            tela,
-            (12,18,30),
-            painel,
-            border_radius=30
-        )
-
-        pygame.draw.rect(
-            tela,
-            (0,170,255),
-            painel,
-            width=3,
-            border_radius=30
-        )
-
-        # =========================
-        # TÍTULO
-        # =========================
-
-        sombra = fonte_titulo.render(
-            "PRECISAO TEMPORAL",
-            True,
-            (0,40,70)
-        )
-
-        titulo = fonte_titulo.render(
-            "PRECISAO TEMPORAL",
-            True,
-            (0,170,255)
-        )
-
-        tela.blit(sombra, (165,42))
-        tela.blit(titulo, (160,35))
-
-        # =========================
-        # SUBTÍTULO
-        # =========================
-
-        subtitulo = fonte.render(
-            "Analise temporal da execucao musical",
-            True,
-            BRANCO
-        )
-
-        tela.blit(subtitulo, (340,130))
-
-        # =========================
-        # LINHA CENTRAL
-        # =========================
-
-        y_centro = 420
-
-        pygame.draw.line(
-            tela,
-            (240,240,240),
-            (170, y_centro),
-            (930, y_centro),
-            4
-        )
-
-        # TEXTO DA LINHA
-        texto_linha = pygame.font.SysFont(
-            "arial",
-            12,
-            bold=True
-        ).render(
-            "LINHA DE PRECISAO (0ms)",
-            True,
-            (180,180,180)
-        )
-
-        tela.blit(texto_linha, (830,385))
-
-        # =========================
-        # INSTRUMENTOS
-        # =========================
-
-        instrumentos = ["A", "D", "G", "K"]
-
-        nomes = {
-            "A": "BUMBO",
-            "D": "CAIXA",
-            "G": "TOM",
-            "K": "PRATO"
-        }
-
-        x_inicial = 210
-        espacamento = 170
-        largura_barra = 90
-
-        # =========================
-        # BARRAS
-        # =========================
-
-        for i, inst in enumerate(instrumentos):
-
-            dados = dados_tempo[inst]
-
-            media = (
-                sum(dados) / len(dados)
-                if len(dados) > 0 else 0
-            )
-
-            altura_barra = abs(media) * 2
-
-            altura_barra = min(altura_barra, 180)
-
-            x = x_inicial + i * espacamento
-
-            # =========================
-            # CORES
-            # =========================
-
-            if media > 15:
-
-                cor = (255,140,0)
-
-            elif media < -15:
-
-                cor = (255,70,70)
-
-            else:
-
-                cor = (0,255,120)
-
-            # =========================
-            # GLOW
-            # =========================
-
-            glow = pygame.Surface(
-                (largura_barra + 30, altura_barra + 30),
-                pygame.SRCALPHA
-            )
-
-            pygame.draw.rect(
-                glow,
-                (*cor, 80),
-                (0,0,largura_barra + 30, altura_barra + 30),
-                border_radius=18
-            )
-
-            if media >= 0:
-
-                tela.blit(
-                    glow,
-                    (x - 15, y_centro - altura_barra - 15)
-                )
-
-            else:
-
-                tela.blit(
-                    glow,
-                    (x - 15, y_centro - 15)
-                )
-
-            # =========================
-            # BARRAS
-            # =========================
-
-            if media >= 0:
-
-                pygame.draw.rect(
-                    tela,
-                    cor,
-                    (
-                        x,
-                        y_centro - altura_barra,
-                        largura_barra,
-                        altura_barra
-                    ),
-                    border_radius=15
-                )
-
-            else:
-
-                pygame.draw.rect(
-                    tela,
-                    cor,
-                    (
-                        x,
-                        y_centro,
-                        largura_barra,
-                        altura_barra
-                    ),
-                    border_radius=15
-                )
-
-            # =========================
-            # BORDA
-            # =========================
-
-            if media >= 0:
-
-                pygame.draw.rect(
-                    tela,
-                    BRANCO,
-                    (
-                        x,
-                        y_centro - altura_barra,
-                        largura_barra,
-                        altura_barra
-                    ),
-                    2,
-                    border_radius=15
-                )
-
-            else:
-
-                pygame.draw.rect(
-                    tela,
-                    BRANCO,
-                    (
-                        x,
-                        y_centro,
-                        largura_barra,
-                        altura_barra
-                    ),
-                    2,
-                    border_radius=15
-                )
-
-            # =========================
-            # VALORES
-            # =========================
-
-            valor = fonte.render(
-                f"{media:.1f}ms",
-                True,
-                BRANCO
-            )
-
-            if media >= 0:
-
-                tela.blit(
-                    valor,
-                    (x - 5, y_centro - altura_barra - 45)
-                )
-
-            else:
-
-                tela.blit(
-                    valor,
-                    (x - 5, y_centro + altura_barra + 10)
-                )
-
-            # =========================
-            # NOME INSTRUMENTO
-            # =========================
-
-            nome = fonte.render(
-                nomes[inst],
-                True,
-                BRANCO
-            )
-
-            tela.blit(
-                nome,
-                (x - 5, 520)
-            )
-
-        # =========================
-        # LEGENDA
-        # =========================
-
-        fonte_legenda = pygame.font.SysFont(
-            "arial",
-            16,
-            bold=True
-        )
-
-        # CAIXA LEGENDA
-
-        pygame.draw.rect(
-            tela,
-            (15,15,25),
-            (180,600,700,40),
-            border_radius=12
-        )
-
-        pygame.draw.rect(
-            tela,
-            (70,70,90),
-            (180,600,700,40),
-            width=2,
-            border_radius=12
-        )
-
-        legenda1 = fonte_legenda.render(
-            "VERDE = PRECISO",
-            True,
-            (0,255,120)
-        )
-
-        legenda2 = fonte_legenda.render(
-            "LARANJA = ATRASANDO",
-            True,
-            (255,140,0)
-        )
-
-        legenda3 = fonte_legenda.render(
-            "VERMELHO = ADIANTANDO",
-            True,
-            (255,70,70)
-        )
-
-        tela.blit(legenda1, (210,610))
-        tela.blit(legenda2, (390,610))
-        tela.blit(legenda3, (620,610))
-
-
-
-        # =========================
-        # BOTÃO VOLTAR
-        # =========================
-        
-        #retangulo em volta
-        pygame.draw.rect(
-            tela,
-            (20,20,35),
-            (16,600,130,45),
-            border_radius=15
-        )
-        #borda azul no retangulo
-        pygame.draw.rect(
-            tela,
-            (0,170,255),
-            (16,600,130,45),
-            width=2,
-            border_radius=15
-        )
-
-        fonte_voltar = pygame.font.SysFont(
-            "arial",
-            24,
-            bold=True
-        )
-        voltar = fonte_voltar.render(
-            "ESC:Voltar",
-            True,
-            (255,140,0)
-        )
-
-        # TEXTO DA BORDA CIANO
-
-        voltar_borda = fonte_voltar.render(
-            "ESC:Voltar",
-            True,
-            (0,255,255)
-        )
-
-        # DESENHA A BORDA EM VOLTA
-
-        tela.blit(voltar_borda, (18,600))  # esquerda
-        tela.blit(voltar_borda, (22,600))  # direita
-        tela.blit(voltar_borda, (20,598))  # cima
-        tela.blit(voltar_borda, (20,602))  # baixo
-
-        # DESENHA O TEXTO PRINCIPAL
-
-        tela.blit(voltar, (20,600))
-
-        pygame.display.flip()
-
-
-        # =========================
-        # EVENTOS
-        # =========================
-
-        for evento in pygame.event.get():
-
-            if evento.type == pygame.QUIT:
-
-                pygame.quit()
-                sys.exit()
-
-            if evento.type == pygame.KEYDOWN:
-
-                if evento.key == pygame.K_ESCAPE:
-
-                    pygame.event.clear()
-
-                    return
-
-# =========================
 # TESTE 1 - FIGURA 1
 # Distribuicao dos desvios temporais por instrumento (boxplot)
 # =========================
@@ -480,19 +62,25 @@ def tela_teste1_figura1(
     CINZA     = (120, 120, 140)
     CINZA_ESC = (45, 50, 65)
 
-    NOMES_INST = {"A": "BUMBO", "D": "CAIXA", "G": "TOM", "K": "PRATO"}
-    CORES_INST = {
-        "A": (0, 170, 255),
-        "D": (255, 220, 0),
-        "G": (170, 0, 255),
-        "K": (255, 120, 0)
+    NOMES_INST = {
+        "D": "CHIMBAL",
+        "G": "TOM 1",
+        "A": "CAIXA",
+        "K": "SURDO"
     }
-    INSTRUMENTOS = ["A", "D", "G", "K"]
+    CORES_INST = {
+        "D": (255, 220, 0),    # Amarelo
+        "G": (170, 0, 255),    # Roxo
+        "A": (0, 170, 255),    # Azul
+        "K": (255, 120, 0)     # Laranja
+    }
+    INSTRUMENTOS = ["D", "G", "A", "K"]
 
     fonte_eixo   = pygame.font.SysFont("arial", 13, bold=True)
-    fonte_inst   = pygame.font.SysFont("arial", 19, bold=True)
-    fonte_n      = pygame.font.SysFont("arial", 13)
-    fonte_voltar = pygame.font.SysFont("arial", 22, bold=True)
+    fonte_inst   = pygame.font.SysFont("arial", 16, bold=True)
+    fonte_n      = pygame.font.SysFont("arial", 12)
+    fonte_voltar = pygame.font.SysFont("arial", 20, bold=True)
+    fonte_titulo_local = pygame.font.SysFont("arial", 32, bold=True)
 
     # -- Calculo do boxplot ----------------------------------------
     def calcular_boxplot(dados):
@@ -549,15 +137,16 @@ def tela_teste1_figura1(
         passo_grade = 100
 
     # -- Area de plot -----------------------------------------------
+    # Margens calculadas para caber título (topo), rótulos (base) e legenda
     X_EIXO   = 108
     X_INICIO = 128
     X_FIM    = 1058
-    Y_TOPO   = 132
-    Y_BASE   = 554
+    Y_TOPO   = 108   # recuado para abrir espaço ao título acima
+    Y_BASE   = 522   # recuado para abrir espaço a rótulos + legenda abaixo
     Y_CENTRO = (Y_TOPO + Y_BASE) // 2
     ALTURA_PLOT = Y_BASE - Y_TOPO
 
-    LARGURA_BOX = 56
+    LARGURA_BOX = 64                                      # caixa um pouco mais larga
     espac       = (X_FIM - X_INICIO) // 4
     X_CENTROS   = [X_INICIO + espac // 2 + i * espac for i in range(4)]
 
@@ -574,18 +163,31 @@ def tela_teste1_figura1(
 
         fundo(tela, largura, altura)
 
-        # Painel de fundo
-        painel = pygame.Rect(65, 90, 970, 522)
-        pygame.draw.rect(tela, (12, 18, 30), painel, border_radius=18)
-        pygame.draw.rect(tela, AZUL, painel, width=2, border_radius=18)
+        # ── Painel de fundo ──────────────────────────────────────────
+        # Engloba do topo até justo acima da legenda
+        painel = pygame.Rect(50, 10, 1000, 620)
+        pygame.draw.rect(tela, (10, 14, 26), painel, border_radius=20)
+        pygame.draw.rect(tela, AZUL, painel, width=2, border_radius=20)
 
-        # Titulo
-        txt_titulo = "TESTE 1 - DISTRIBUICAO TEMPORAL"
-        sombra_s = fonte_titulo.render(txt_titulo, True, (0, 40, 70))
-        titulo_s = fonte_titulo.render(txt_titulo, True, AZUL)
-        x_t = (largura - titulo_s.get_width()) // 2
-        tela.blit(sombra_s, (x_t + 2, 28))
-        tela.blit(titulo_s, (x_t, 26))
+        # ── Título (amarelo + borda preta + sombra azul-escuro) ──────
+        txt_titulo = "PRECISAO TEMPORAL: Distribuicao dos Desvios"
+        # sombra escura (deslocada)
+        somb = fonte_titulo_local.render(txt_titulo, True, (0, 20, 50))
+        # contorno preto (4 direções)
+        bord = fonte_titulo_local.render(txt_titulo, True, PRETO)
+        # texto principal amarelo
+        titl = fonte_titulo_local.render(txt_titulo, True, AMARELO)
+        x_t  = (largura - titl.get_width()) // 2
+        tela.blit(somb, (x_t + 3, 23))
+        for dx, dy in ((-1,0),(1,0),(0,-1),(0,1)):
+            tela.blit(bord, (x_t + dx, 20 + dy))
+        tela.blit(titl, (x_t, 20))
+
+        # ── Subtítulo / identificação ─────────────────────────────────
+        sub = fonte_eixo.render(
+            "Eixo Y = desvio em ms  |  negativo = adiantado (rushing)  |  positivo = atrasado (dragging)",
+            True, (160, 180, 210))
+        tela.blit(sub, ((largura - sub.get_width()) // 2, 60))
 
         # -- Grade e eixo Y ----------------------------------------
         marcas = set()
@@ -633,10 +235,10 @@ def tela_teste1_figura1(
 
             nome_s = fonte_inst.render(NOMES_INST[inst], True, cor)
             tela.blit(nome_s,
-                      (cx - nome_s.get_width() // 2, Y_BASE + 10))
+                      (cx - nome_s.get_width() // 2, Y_BASE + 8))
 
             n_s = fonte_n.render(f"n = {len(dados)}", True, CINZA)
-            tela.blit(n_s, (cx - n_s.get_width() // 2, Y_BASE + 32))
+            tela.blit(n_s, (cx - n_s.get_width() // 2, Y_BASE + 27))
 
             if len(dados) == 0:
                 msg = fonte_eixo.render("sem dados", True, CINZA)
@@ -699,33 +301,47 @@ def tela_teste1_figura1(
                 pygame.draw.circle(tela, VERMELHO, (cx, yo), 4)
                 pygame.draw.circle(tela, BRANCO, (cx, yo), 4, 1)
 
-        # -- Legenda ------------------------------------------------
-        leg_y = 606
+        # -- Legenda (centralizada, abaixo do gráfico) ----------------
+        leg_y = 583   # posicionada dentro da janela de 650 px
+
+        # caixa da legenda — centralizada
+        leg_w = 660
+        leg_x = (largura - leg_w) // 2
         pygame.draw.rect(tela, (15, 15, 25),
-                         (390, leg_y - 4, 640, 34), border_radius=10)
+                         (leg_x, leg_y - 4, leg_w, 32), border_radius=10)
         pygame.draw.rect(tela, CINZA_ESC,
-                         (390, leg_y - 4, 640, 34), 1, border_radius=10)
+                         (leg_x, leg_y - 4, leg_w, 32), 1, border_radius=10)
 
-        pygame.draw.line(tela, BRANCO, (405, leg_y + 12), (432, leg_y + 12), 3)
-        tela.blit(fonte_eixo.render("Mediana", True, BRANCO), (437, leg_y + 5))
+        # itens da legenda com espaçamento proporcional
+        offset = leg_x + 18
 
-        pygame.draw.rect(tela, CINZA, (530, leg_y + 3, 24, 17), 2)
-        tela.blit(fonte_eixo.render("Caixa: Q1-Q3", True, CINZA), (558, leg_y + 5))
+        # Mediana
+        pygame.draw.line(tela, BRANCO, (offset, leg_y + 11), (offset + 24, leg_y + 11), 3)
+        tela.blit(fonte_eixo.render("Mediana", True, BRANCO), (offset + 29, leg_y + 4))
+        offset += 110
 
-        pygame.draw.circle(tela, VERMELHO, (700, leg_y + 12), 5)
-        pygame.draw.circle(tela, BRANCO,   (700, leg_y + 12), 5, 1)
-        tela.blit(fonte_eixo.render("Outlier", True, VERMELHO), (710, leg_y + 5))
+        # Caixa Q1–Q3
+        pygame.draw.rect(tela, CINZA, (offset, leg_y + 3, 20, 16), 2)
+        tela.blit(fonte_eixo.render("Caixa: Q1-Q3", True, CINZA), (offset + 25, leg_y + 4))
+        offset += 148
 
-        pygame.draw.line(tela, CINZA, (800, leg_y + 4),  (800, leg_y + 20), 1)
-        pygame.draw.line(tela, CINZA, (793, leg_y + 4),  (807, leg_y + 4),  2)
-        pygame.draw.line(tela, CINZA, (793, leg_y + 20), (807, leg_y + 20), 2)
-        tela.blit(fonte_eixo.render("Bigode (1,5xIQR)", True, CINZA), (815, leg_y + 5))
+        # Outlier
+        pygame.draw.circle(tela, VERMELHO, (offset + 5, leg_y + 11), 5)
+        pygame.draw.circle(tela, BRANCO,   (offset + 5, leg_y + 11), 5, 1)
+        tela.blit(fonte_eixo.render("Outlier", True, VERMELHO), (offset + 15, leg_y + 4))
+        offset += 100
 
-        # -- Botao Voltar -------------------------------------------
-        pygame.draw.rect(tela, (20, 20, 35), (16, 606, 142, 40), border_radius=14)
-        pygame.draw.rect(tela, AZUL, (16, 606, 142, 40), 2, border_radius=14)
+        # Bigode
+        pygame.draw.line(tela, CINZA, (offset + 5, leg_y + 3),  (offset + 5, leg_y + 19), 1)
+        pygame.draw.line(tela, CINZA, (offset,     leg_y + 3),  (offset + 10, leg_y + 3),  2)
+        pygame.draw.line(tela, CINZA, (offset,     leg_y + 19), (offset + 10, leg_y + 19), 2)
+        tela.blit(fonte_eixo.render("Bigode (1,5xIQR)", True, CINZA), (offset + 15, leg_y + 4))
+
+        # -- Botao Voltar (canto inferior esquerdo) -------------------
+        pygame.draw.rect(tela, (20, 20, 35), (58, leg_y - 4, 136, 36), border_radius=12)
+        pygame.draw.rect(tela, AZUL,         (58, leg_y - 4, 136, 36), 2, border_radius=12)
         voltar_txt = fonte_voltar.render("ESC: Voltar", True, LARANJA)
-        tela.blit(voltar_txt, (22, 614))
+        tela.blit(voltar_txt, (66, leg_y + 2))
 
         pygame.display.flip()
 
@@ -889,21 +505,13 @@ def tela_desempenho(
 
         # futuras opcoes
 
-        opcao2 = fonte.render(
-            "2 - Teste 1: Figura 1",
-            True,
-            AZUL
-        )
-
-        tela.blit(opcao2, (730,360))
-
         opcao3 = fonte.render(
-            "3 - Evolucao",
+            "2 - Evolucao",
             True,
             (120,120,120)
         )
 
-        tela.blit(opcao3, (730,420))
+        tela.blit(opcao3, (730,360))
 
         # =========================
         # VOLTAR
@@ -940,23 +548,9 @@ def tela_desempenho(
 
                     return
 
-                # GRAFICO TEMPORAL
-
-                if evento.key == pygame.K_1:
-
-                    tela_grafico_temporal(
-                        tela,
-                        clock,
-                        fonte,
-                        fonte_titulo,
-                        largura,
-                        altura,
-                        dados_tempo
-                    )
-
                 # TESTE 1 - FIGURA 1
 
-                if evento.key == pygame.K_2:
+                if evento.key == pygame.K_1:
 
                     tela_teste1_figura1(
                         tela,
