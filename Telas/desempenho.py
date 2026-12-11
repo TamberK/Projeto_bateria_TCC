@@ -171,7 +171,7 @@ def tela_teste1_figura1(
 
         # ── Título (amarelo + borda preta + sombra azul-escuro) ──────
         txt_titulo = "PRECISAO TEMPORAL: Distribuicao dos Desvios"
-        # sombra escura (deslocada)
+        # sombra escura (deslocada onde a identificaçção permenece mutua)
         somb = fonte_titulo_local.render(txt_titulo, True, (0, 20, 50))
         # contorno preto (4 direções)
         bord = fonte_titulo_local.render(txt_titulo, True, PRETO)

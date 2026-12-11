@@ -150,7 +150,4 @@ def menu():
                          centro_x - 210,
                          380)
 
-        # RANKING (lado direito, separado)
-        desenhar_ranking(anim_tempo)
-
         pygame.display.flip()
