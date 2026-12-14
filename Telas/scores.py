@@ -2,6 +2,7 @@ import json
 import os
 
 ARQUIVO_SCORE = "scores.json"
+NIVEIS_VALIDOS = ("1", "2", "3")
 
 
 def _normalizar_nome(nome):
@@ -9,22 +10,19 @@ def _normalizar_nome(nome):
     return " ".join(str(nome).split()).strip()
 
 
-def _ler_arquivo_scores(caminho=ARQUIVO_SCORE):
-    """Lê os registros existentes de scores.json com tratamento seguro."""
-    if not os.path.exists(caminho):
-        return []
-    try:
-        with open(caminho, "r", encoding="utf-8") as f:
-            dados = json.load(f)
-        if isinstance(dados, list):
-            return dados
-    except (json.JSONDecodeError, OSError, ValueError):
-        pass
-    return []
+def _normalizar_nivel(nivel):
+    """Valida e converte o identificador do nível para '1', '2' ou '3'."""
+    chave = str(nivel).strip()
+    if chave not in NIVEIS_VALIDOS:
+        raise ValueError(f"Nível inválido para ranking: {nivel!r}. Use 1, 2 ou 3.")
+    return chave
 
 
-def _consolidar_scores(dados):
+def _consolidar_scores(dados, limite=10):
     """Consolida entradas duplicadas mantendo apenas a maior pontuação por jogador."""
+    if not isinstance(dados, list):
+        return []
+
     melhores = {}
     for item in dados:
         if not isinstance(item, dict):
@@ -41,29 +39,68 @@ def _consolidar_scores(dados):
         if chave not in melhores or pontos > melhores[chave]["score"]:
             melhores[chave] = {"nome": nome_limpo, "score": pontos}
 
-    return sorted(melhores.values(), key=lambda x: x["score"], reverse=True)[:10]
+    ordenados = sorted(melhores.values(), key=lambda x: x["score"], reverse=True)
+    return ordenados[:limite] if limite is not None else ordenados
 
 
-def salvar_score(nome, pontos):
-    """Salva ou atualiza a melhor pontuação do jogador sem duplicar seu nome no ranking."""
+def _estrutura_vazia():
+    return {"1": [], "2": [], "3": [], "legado": []}
+
+
+def _ler_estrutura_scores(caminho=ARQUIVO_SCORE):
+    """Lê os rankings por nível, preservando registros antigos no bloco 'legado'."""
+    if not os.path.exists(caminho):
+        return _estrutura_vazia()
+    try:
+        with open(caminho, "r", encoding="utf-8") as f:
+            dados = json.load(f)
+    except (json.JSONDecodeError, OSError, ValueError):
+        return _estrutura_vazia()
+
+    # Formato antigo (lista simples sem identificação de nível): preserva integralmente em 'legado'
+    if isinstance(dados, list):
+        estrutura = _estrutura_vazia()
+        estrutura["legado"] = _consolidar_scores(dados, limite=None)
+        return estrutura
+
+    if isinstance(dados, dict):
+        return {
+            "1": _consolidar_scores(dados.get("1", [])),
+            "2": _consolidar_scores(dados.get("2", [])),
+            "3": _consolidar_scores(dados.get("3", [])),
+            "legado": _consolidar_scores(dados.get("legado", []), limite=None),
+        }
+
+    return _estrutura_vazia()
+
+
+def salvar_score(nome, pontos, nivel=1):
+    """Salva ou atualiza a melhor pontuação do jogador exclusivamente no nível informado."""
     nome_limpo = _normalizar_nome(nome)
     if not nome_limpo:
         return
+
+    chave_nivel = _normalizar_nivel(nivel)
 
     try:
         pontos_int = int(pontos)
     except (TypeError, ValueError):
         pontos_int = 0
 
-    dados = _ler_arquivo_scores(ARQUIVO_SCORE)
-    dados.append({"nome": nome_limpo, "score": pontos_int})
-    dados_consolidados = _consolidar_scores(dados)
+    estrutura = _ler_estrutura_scores(ARQUIVO_SCORE)
+    estrutura[chave_nivel].append({"nome": nome_limpo, "score": pontos_int})
+    estrutura[chave_nivel] = _consolidar_scores(estrutura[chave_nivel])
 
     with open(ARQUIVO_SCORE, "w", encoding="utf-8") as f:
-        json.dump(dados_consolidados, f, indent=4, ensure_ascii=False)
+        json.dump(estrutura, f, indent=4, ensure_ascii=False)
 
 
-def carregar_scores():
-    """Carrega o ranking consolidado (sem duplicatas), ordenado da maior para a menor pontuação."""
-    dados = _ler_arquivo_scores(ARQUIVO_SCORE)
-    return _consolidar_scores(dados)
+def carregar_scores(nivel=None):
+    """Carrega o ranking consolidado de um nível específico (1, 2 ou 3) ou geral se nivel=None."""
+    estrutura = _ler_estrutura_scores(ARQUIVO_SCORE)
+    if nivel is not None:
+        chave_nivel = _normalizar_nivel(nivel)
+        return list(estrutura[chave_nivel])
+
+    todos = estrutura["1"] + estrutura["2"] + estrutura["3"] + estrutura["legado"]
+    return _consolidar_scores(todos)

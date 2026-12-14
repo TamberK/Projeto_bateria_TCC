@@ -1,18 +1,49 @@
-[
-    {
-        "nome": "Kayllanne TK",
-        "score": 11400
-    },
-    {
-        "nome": "Rafael",
-        "score": 10300
-    },
-    {
-        "nome": "TK",
-        "score": 7400
-    },
-    {
-        "nome": "xuxux",
-        "score": 7000
-    }
-]
+{
+    "1": [
+        {
+            "nome": "Rafael Tenorshire",
+            "score": 5000
+        },
+        {
+            "nome": "Gabrielzinho",
+            "score": 3500
+        },
+        {
+            "nome": "Felipe",
+            "score": 3500
+        }
+    ],
+    "2": [
+        {
+            "nome": "KAYLLANNE TK",
+            "score": 8200
+        },
+        {
+            "nome": "Kakay",
+            "score": 5200
+        },
+        {
+            "nome": "Kami",
+            "score": 3800
+        }
+    ],
+    "3": [],
+    "legado": [
+        {
+            "nome": "Kayllanne TK",
+            "score": 11400
+        },
+        {
+            "nome": "Rafael",
+            "score": 10300
+        },
+        {
+            "nome": "TK",
+            "score": 7400
+        },
+        {
+            "nome": "xuxux",
+            "score": 7000
+        }
+    ]
+}
