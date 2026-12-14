@@ -29,13 +29,22 @@ def tela_escolher_modo(tela, clock, nome_jogador):
 
     # Verificação rápida se o Arduino está acessível na COM3 (abre e fecha imediatamente)
     arduino_conectado = False
+    erro_serial_msg = "Arduino não detectado — conecte para habilitar"
+    s = None
     try:
         import serial
         s = serial.Serial('COM3', 9600, timeout=0.01)
-        s.close()
         arduino_conectado = True
-    except:
+    except ImportError:
+        erro_serial_msg = "Biblioteca pyserial não instalada"
+    except Exception:
         arduino_conectado = False
+    finally:
+        if s is not None:
+            try:
+                s.close()
+            except Exception:
+                pass
 
     def fundo():
         for y in range(ALTURA):
@@ -92,7 +101,7 @@ def tela_escolher_modo(tela, clock, nome_jogador):
             texto_estilizado("Arduino conectado  ✓  (sensores piezoelétricos)", fonte_opcao_sub, VERDE, PRETO, PRETO, x_box + 30, 380)
         else:
             pygame.draw.rect(tela, (40, 10, 10), (x_box + 20, 375, 500, 32), border_radius=8)
-            texto_estilizado("Arduino não detectado — conecte para habilitar", fonte_opcao_sub, (255, 80, 80), PRETO, PRETO, x_box + 30, 380)
+            texto_estilizado(erro_serial_msg, fonte_opcao_sub, (255, 80, 80), PRETO, PRETO, x_box + 30, 380)
 
         # ─── Opção ESC: Sair ───
         rect_esc = pygame.Rect(x_box, 455, 540, 60)

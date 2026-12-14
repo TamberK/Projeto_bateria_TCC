@@ -1,9 +1,18 @@
 import pygame
-import serial
 import random
 import sys
 import math
 import os
+import atexit
+
+try:
+    import serial
+    SERIAL_DISPONIVEL = True
+    SERIAL_ERROS = (serial.SerialException, OSError, ValueError)
+except ImportError:
+    serial = None
+    SERIAL_DISPONIVEL = False
+    SERIAL_ERROS = (OSError, ValueError)
 
 # ===== PARÂMETROS DE EXECUÇÃO (RECEBIDOS DE MAIN.PY) =====
 if len(sys.argv) > 2:
@@ -16,14 +25,56 @@ else:
     nome_jogador = "Jogador"
     modo_entrada = "teclado"
 
-# ===== SERIAL (INICIALIZADA APENAS SE O MODO FOR ARDUINO) =====
+# ===== SERIAL (MODO HÍBRIDO: TENTA CONECTAR COM3 AUTOMATICAMENTE AO INICIAR) =====
 arduino = None
-if modo_entrada == "arduino":
+arduino_conectado = False
+erro_serial = False
+mensagem_serial = ""
+
+def fechar_serial():
+    """Fecha com segurança a conexão serial do Módulo 1."""
+    global arduino, arduino_conectado
+    if arduino is not None:
+        try:
+            if arduino.is_open:
+                arduino.close()
+        except Exception:
+            pass
+        finally:
+            arduino = None
+            arduino_conectado = False
+
+atexit.register(fechar_serial)
+
+def encerrar_modulo():
+    """Libera conexão serial e encerra o Pygame com segurança."""
+    fechar_serial()
+    pygame.quit()
+    sys.exit()
+
+def abrir_serial():
+    """Tenta abrir a porta serial COM3 (9600, timeout=0.01) sem bloquear o modo teclado."""
+    global arduino, arduino_conectado, erro_serial, mensagem_serial
+    fechar_serial()
+    if not SERIAL_DISPONIVEL:
+        if modo_entrada == "arduino":
+            erro_serial = True
+            mensagem_serial = "Falha serial: biblioteca pyserial não instalada"
+        return
     try:
-        arduino = serial.Serial("COM3", 9600)
-        arduino.timeout = 0.01
-    except:
-        print("Arduino não conectado")
+        arduino = serial.Serial("COM3", 9600, timeout=0.01)
+        arduino_conectado = True
+        erro_serial = False
+        mensagem_serial = ""
+    except SERIAL_ERROS as exc:
+        arduino = None
+        arduino_conectado = False
+        if modo_entrada == "arduino":
+            erro_serial = True
+            mensagem_serial = "Falha na conexão com o Arduino (COM3)"
+        print(f"Arduino não conectado: {exc}")
+
+abrir_serial()
 
 # ===== PYGAME & MIXER =====
 pygame.mixer.pre_init(44100, -16, 1, 512)
@@ -171,6 +222,12 @@ MAPA_TECLAS = {
     pygame.K_s: "B"   # Chimbal
 }
 
+# MAPA DA BATERIA FÍSICA / ARDUINO (TRADUÇÃO PARA CÓDIGO INTERNO DO MÓDULO 1)
+MAPA_ARDUINO = {
+    "D": "B",  # Sensor Chimbal (D) -> Chimbal interno (B)
+    "A": "K"   # Sensor Caixa (A)   -> Caixa interna (K)
+}
+
 # ── CARREGAMENTO DE SONS ──────────────────────────────────────────────────────
 _SONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sons")
 _MAPA_SONS = {
@@ -307,19 +364,16 @@ def tela_menu():
         largura_o = fonte_sub.size(obj_txt)[0]
         texto_estilizado(obj_txt, fonte_sub, AZUL_CLARO, PRETO, PRETO, (LARGURA - largura_o) // 2, 105)
 
-        # PAINEL DE CONTROLES
+        # PAINEL DE CONTROLES (MODO HÍBRIDO: TECLADO + BATERIA FÍSICA)
         x_box = (LARGURA - 460) // 2
         pygame.draw.rect(tela, (20, 20, 35), (x_box, 150, 460, 130), border_radius=15)
         pygame.draw.rect(tela, AZUL, (x_box, 150, 460, 130), 2, border_radius=15)
 
-        if modo_entrada == "arduino":
-            texto_estilizado("CONTROLES: BATERIA FÍSICA", fonte_media, AZUL, PRETO, PRETO, x_box + 85, 162)
-            texto_estilizado("• CHIMBAL   ->   Sensor Chimbal", fonte_media, BRANCO, PRETO, PRETO, x_box + 80, 205)
-            texto_estilizado("• CAIXA     ->   Sensor Caixa", fonte_media, BRANCO, PRETO, PRETO, x_box + 80, 240)
-        else:
-            texto_estilizado("CONTROLES DO TECLADO", fonte_media, AZUL, PRETO, PRETO, x_box + 105, 162)
-            texto_estilizado("• CHIMBAL   ->   Tecla S", fonte_media, BRANCO, PRETO, PRETO, x_box + 100, 205)
-            texto_estilizado("• CAIXA   ->   Tecla K", fonte_media, BRANCO, PRETO, PRETO, x_box + 100, 240)
+        titulo_ctrl = "CONTROLES: TECLADO E BATERIA"
+        larg_ct = fonte_media.size(titulo_ctrl)[0]
+        texto_estilizado(titulo_ctrl, fonte_media, AZUL, PRETO, PRETO, (LARGURA - larg_ct) // 2, 162)
+        texto_estilizado("• CHIMBAL -> Tecla S / Sensor D", fonte_media, BRANCO, PRETO, PRETO, x_box + 42, 205)
+        texto_estilizado("• CAIXA   -> Tecla K / Sensor A", fonte_media, BRANCO, PRETO, PRETO, x_box + 42, 240)
 
         # BOTÕES / OPÇÕES DO MENU
         # ENTER - INICIAR
@@ -343,12 +397,18 @@ def tela_menu():
         largura_sair = fonte_media.size(txt_sair)[0]
         texto_estilizado(txt_sair, fonte_media, VERMELHO, PRETO, PRETO, (LARGURA - largura_sair) // 2, 447)
 
+        if erro_serial:
+            pygame.draw.rect(tela, (55, 15, 15), (x_box, 505, 460, 40), border_radius=10)
+            pygame.draw.rect(tela, VERMELHO, (x_box, 505, 460, 40), 2, border_radius=10)
+            aviso_s = mensagem_serial or "Falha na conexão com o Arduino (COM3)"
+            largura_av = fonte_sub.size(aviso_s)[0]
+            texto_estilizado(aviso_s, fonte_sub, VERMELHO, PRETO, PRETO, (LARGURA - largura_av) // 2, 514)
+
         pygame.display.flip()
 
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                encerrar_modulo()
 
             if evento.type == pygame.KEYDOWN:
                 if evento.key == pygame.K_RETURN:
@@ -357,8 +417,7 @@ def tela_menu():
                 if evento.key == pygame.K_d:
                     estado = "dificuldade"
                 if evento.key == pygame.K_ESCAPE:
-                    pygame.quit()
-                    sys.exit()
+                    encerrar_modulo()
 
 # ===== TELA DE SELEÇÃO DE DIFICULDADE =====
 def tela_dificuldade():
@@ -415,8 +474,7 @@ def tela_dificuldade():
 
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                encerrar_modulo()
 
             if evento.type == pygame.KEYDOWN:
                 if evento.key == pygame.K_1:
@@ -503,8 +561,7 @@ def tela_gameover():
 
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                encerrar_modulo()
 
             if evento.type == pygame.KEYDOWN:
                 if evento.key == pygame.K_r:
@@ -515,8 +572,7 @@ def tela_gameover():
                     estado = "dificuldade"
 
                 if evento.key == pygame.K_ESCAPE:
-                    pygame.quit()
-                    sys.exit()
+                    encerrar_modulo()
 
             if evento.type == pygame.MOUSEBUTTONDOWN:
                 if evento.button == 1:
@@ -527,8 +583,7 @@ def tela_gameover():
                     elif rect_d.collidepoint(pos):
                         estado = "dificuldade"
                     elif rect_esc.collidepoint(pos):
-                        pygame.quit()
-                        sys.exit()
+                        encerrar_modulo()
 
 # ===== LOOP PRINCIPAL =====
 rodando = True
@@ -570,24 +625,37 @@ while rodando:
 
         agora = pygame.time.get_ticks()
 
-        # LEITURA DE EVENTOS (TECLADO)
+        # LEITURA DE EVENTOS (TECLADO — SEMPRE ATIVO NO MODO HÍBRIDO)
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
                 rodando = False
 
-            if modo_entrada == "teclado":
-                if evento.type == pygame.KEYDOWN:
-                    if evento.key in MAPA_TECLAS:
-                        tipo_toque = MAPA_TECLAS[evento.key]
+            if evento.type == pygame.KEYDOWN:
+                if evento.key in MAPA_TECLAS:
+                    tipo_toque = MAPA_TECLAS[evento.key]
+                    tocar_som(tipo_toque)
+                    historico_toques.append({"tipo": tipo_toque, "tempo": agora, "usado": False})
+
+        # LEITURA ARDUINO (SEMPRE ATIVO ENQUANTO CONECTADO, SEM BLOQUEAR TECLADO)
+        if arduino_conectado and arduino is not None:
+            try:
+                leituras = 0
+                while arduino.in_waiting > 0 and leituras < 32:
+                    leituras += 1
+                    try:
+                        raw = arduino.readline()
+                        dado = raw.decode("utf-8").strip()
+                    except UnicodeDecodeError:
+                        continue
+                    if dado in MAPA_ARDUINO:
+                        tipo_toque = MAPA_ARDUINO[dado]
                         tocar_som(tipo_toque)
                         historico_toques.append({"tipo": tipo_toque, "tempo": agora, "usado": False})
-
-        # LEITURA ARDUINO
-        if modo_entrada == "arduino" and arduino and arduino.in_waiting > 0:
-            dado = arduino.readline().decode().strip()
-            if dado in ["K", "B"]:
-                tocar_som(dado)
-                historico_toques.append({"tipo": dado, "tempo": agora, "usado": False})
+            except SERIAL_ERROS as exc:
+                erro_serial = True
+                mensagem_serial = "Arduino desconectado (COM3)!"
+                print(f"Erro na leitura serial: {exc}")
+                fechar_serial()
 
         # MANTER APENAS INPUTS DENTRO DA JANELA TEMPORAL (120ms PARA SUPORTE A SIMULTÂNEOS)
         historico_toques = [h for h in historico_toques if agora - h["tempo"] <= 120]
@@ -691,6 +759,13 @@ while rodando:
 
         tela.blit(fonte.render(f"Pontos: {pontuacao}", True, BRANCO), (30, 20))
 
+        if erro_serial:
+            pygame.draw.rect(tela, (60, 15, 15), (265, 18, 415, 44), border_radius=10)
+            pygame.draw.rect(tela, VERMELHO, (265, 18, 415, 44), 2, border_radius=10)
+            aviso_hud = mensagem_serial or "Arduino desconectado (COM3)"
+            txt_hud_err = fonte_sub.render(aviso_hud, True, VERMELHO)
+            tela.blit(txt_hud_err, (265 + (415 - txt_hud_err.get_width()) // 2, 29))
+
         for i in range(vidas):
             linha = i // 5
             coluna = i % 5
@@ -703,4 +778,5 @@ while rodando:
         if vidas <= 0:
             estado = "gameover"
 
+fechar_serial()
 pygame.quit()
