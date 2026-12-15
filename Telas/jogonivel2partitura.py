@@ -115,6 +115,7 @@ erros_tempo = 0
 dados_tempo = {
     "A": [],
     "D": [],
+    "F": [],
     "G": [],
     "K": []
 }
@@ -122,7 +123,7 @@ dados_tempo = {
 # FREQUENCIA DE ACERTOS E ERROS POR INSTRUMENTO
 dados_frequencia = {
     inst: {"acerto": 0, "fora_tempo": 0, "passou_direto": 0}
-    for inst in ["D", "G", "A", "K"]
+    for inst in ["D", "G", "F", "A", "K"]
 }
 
 def avaliar_tempo(diferenca):
@@ -137,6 +138,7 @@ def avaliar_tempo(diferenca):
 NOMES_INST = {
     "A": "CAIXA",
     "D": "CHIMBAL",
+    "F": "TOM 2",
     "G": "TOM 1",
     "K": "SURDO"
 }
@@ -146,6 +148,7 @@ _SONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sons")
 _MAPA_SONS = {
     "A": "caixa.wav",
     "D": "chimbal.wav",
+    "F": "tom2.wav",
     "G": "tom1.wav",
     "K": "surdo.wav",
 }
@@ -287,6 +290,7 @@ if modo_entrada is None:
 CORES = {
     "A": (0,170,255),
     "D": (255,220,0),
+    "F": (0,210,90),
     "G": (170,0,255),
     "K": (255,120,0)
 }
@@ -314,6 +318,7 @@ linhas = [BASE+i*ESPACO for i in range(5)]
 Y_POS = {
     "D": linhas[0],                       # Chimbal: primeira linha superior
     "G": (linhas[0] + linhas[1]) // 2,    # Tom 1: primeiro espaço
+    "F": linhas[1],                       # Tom 2: segunda linha
     "A": (linhas[1] + linhas[2]) // 2,    # Caixa: segundo espaço
     "K": (linhas[2] + linhas[3]) // 2     # Surdo: terceiro espaço
 }
@@ -322,10 +327,11 @@ LINHA_EXEC = 400
 
 # PADS
 pads = {
-    "D": {"x":420, "y":580, "anim":0},
-    "G": {"x":570, "y":580, "anim":0},
-    "A": {"x":720, "y":580, "anim":0},
-    "K": {"x":870, "y":580, "anim":0}
+    "D": {"x":250, "y":580, "anim":0},
+    "G": {"x":400, "y":580, "anim":0},
+    "F": {"x":550, "y":580, "anim":0},
+    "A": {"x":700, "y":580, "anim":0},
+    "K": {"x":850, "y":580, "anim":0}
 }
 
 # VARIÁVEIS
@@ -346,34 +352,36 @@ CONFIG_DIFICULDADE = {
 JANELA_SIMULTANEA_MS = 50
 
 # PADRÕES RÍTMICOS DO MÓDULO 2
-# D = Chimbal | A = Caixa | G = Tom 1 | K = Surdo
+# D = Chimbal | A = Caixa | G = Tom 1 | F = Tom 2 | K = Surdo
 PADROES_MEDIO = [
     ["D", "D", "A", "D", "D", "D", "A", "D"],
     ["D", "A", "D", "K", "D", "A", "D", "K"],
-    ["D", "D", "A", "D", "D", "G", "K", "D"],
-    ["D", "A", "D", "A", "D", "G", "K", "A"],
-    ["D", "D", "A", "K", "D", "D", "A", "G"],
-    ["D", "A", "G", "K", "D", "A", "D", "K"],
+    ["D", "D", "A", "D", "D", "G", "F", "K"],
+    ["D", "A", "D", "A", "D", "G", "F", "A"],
+    ["D", "D", "A", "F", "D", "D", "A", "K"],
+    ["D", "A", "G", "F", "K", "A", "D", "K"],
 ]
 
 # NÍVEL DIFÍCIL: tuplas por posição (1 instrumento simples ou 2 simultâneos; D e K nunca simultâneos)
 PADROES_DIFICIL_PRINCIPAL = [
-    # Base principal: Chimbal + Caixa e Chimbal + Tom 1, com acento isolado no Surdo
-    [("D", "A"), ("D",), ("D", "G"), ("D",), ("D", "A"), ("D",), ("K",), ("D",)],
+    # Base principal: Chimbal + Caixa, Tom 1 e Tom 2, com acento isolado no Surdo
+    [("D", "A"), ("D",), ("D", "G"), ("D",), ("D", "A"), ("D", "F"), ("K",), ("D",)],
     # Variação com Caixa+Surdo mantendo Chimbal predominante nos demais tempos
-    [("D", "A"), ("D",), ("D", "A"), ("D", "G"), ("D", "A"), ("D",), ("A", "K"), ("D",)],
-    # Variação alternada entre D+A, D+G e Surdo isolado (sem D+K)
-    [("D", "A"), ("D", "G"), ("D",), ("D", "A"), ("K",), ("D",), ("D", "A"), ("D",)],
-    # Contratempo mantendo Chimbal contínuo com D+A, D+G e fechamento A+K
-    [("D",), ("D", "A"), ("D",), ("D", "G"), ("D",), ("D", "A"), ("A", "K"), ("D",)],
+    [("D", "A"), ("D",), ("D", "A"), ("D", "F"), ("D", "A"), ("D",), ("A", "K"), ("D",)],
+    # Variação alternada entre D+A, D+G, D+F e Surdo isolado (sem D+K)
+    [("D", "A"), ("D", "G"), ("D", "F"), ("D", "A"), ("K",), ("D",), ("D", "A"), ("D",)],
+    # Contratempo mantendo Chimbal contínuo com D+A, D+G, D+F e fechamento A+K
+    [("D",), ("D", "A"), ("D",), ("D", "G"), ("D", "F"), ("D", "A"), ("A", "K"), ("D",)],
 ]
 
 # Viradas de bateria sem Chimbal
 PADROES_DIFICIL_VIRADAS = [
     # Virada 1: Caixa (3x), Tom 1 (3x), Surdo (1x)
     [("A",), ("A",), ("A",), ("G",), ("G",), ("G",), ("K",)],
-    # Virada 2 (variação complementar sem Chimbal)
-    [("A",), ("A",), ("G",), ("G",), ("K",), ("K",), ("A",), ("K",)],
+    # Virada 2: Caixa, Tom 1, Tom 2 e Surdo sem Chimbal
+    [("A",), ("A",), ("G",), ("G",), ("F",), ("F",), ("K",)],
+    # Virada 3 (variação descendente completa)
+    [("A",), ("A",), ("A",), ("G",), ("F",), ("F",), ("K",), ("K",)],
 ]
 
 # Sequência de Caixa + Surdo simultâneos (3 ou 4 repetições consecutivas)
@@ -434,12 +442,13 @@ def reiniciar_partida():
     dados_tempo = {
         "A": [],
         "D": [],
+        "F": [],
         "G": [],
         "K": []
     }
     dados_frequencia = {
         inst: {"acerto": 0, "fora_tempo": 0, "passou_direto": 0}
-        for inst in ["D", "G", "A", "K"]
+        for inst in ["D", "G", "F", "A", "K"]
     }
 
     padrao_atual = []
@@ -739,6 +748,9 @@ def desenhar_pads():
             pygame.draw.circle(tela, PRETO, (pad["x"],pad["y"]), 6)
         elif inst == "D":
             pygame.draw.line(tela, PRETO, (pad["x"]-10,pad["y"]), (pad["x"]+10,pad["y"]), 4)
+        elif inst == "F":
+            pygame.draw.line(tela, PRETO, (pad["x"]-10,pad["y"]), (pad["x"]+10,pad["y"]), 4)
+            pygame.draw.line(tela, PRETO, (pad["x"],pad["y"]-10), (pad["x"],pad["y"]+10), 4)
         elif inst == "G":
             pygame.draw.line(tela, PRETO, (pad["x"]-10,pad["y"]-10),(pad["x"]+10,pad["y"]+10),4)
             pygame.draw.line(tela, PRETO, (pad["x"]+10,pad["y"]-10),(pad["x"]-10,pad["y"]+10),4)
@@ -1115,16 +1127,19 @@ while rodando:
 
         if modo_entrada == "teclado":
              if evento.type == pygame.KEYDOWN:
-                 if evento.key == pygame.K_s:
+                 if evento.key == pygame.K_a:
                      toque = "D"; tocar_som("D")
                      toques_frame.append({"tipo": "D", "tempo": agora_frame, "usado": False})
-                 if evento.key == pygame.K_f:
+                 if evento.key == pygame.K_d:
                      toque = "G"; tocar_som("G")
                      toques_frame.append({"tipo": "G", "tempo": agora_frame, "usado": False})
-                 if evento.key == pygame.K_h:
+                 if evento.key == pygame.K_g:
+                     toque = "F"; tocar_som("F")
+                     toques_frame.append({"tipo": "F", "tempo": agora_frame, "usado": False})
+                 if evento.key == pygame.K_j:
                      toque = "A"; tocar_som("A")
                      toques_frame.append({"tipo": "A", "tempo": agora_frame, "usado": False})
-                 if evento.key == pygame.K_k:
+                 if evento.key == pygame.K_l:
                      toque = "K"; tocar_som("K")
                      toques_frame.append({"tipo": "K", "tempo": agora_frame, "usado": False})
                 
@@ -1136,7 +1151,7 @@ while rodando:
                     raw = serial_port.readline()
                     dado = raw.decode("utf-8").strip()
                     leituras += 1
-                    if dado in ["A", "D", "G", "K"]:
+                    if dado in ["A", "D", "F", "G", "K"]:
                         toque = dado
                         tocar_som(dado)
                         toques_frame.append({"tipo": dado, "tempo": agora_frame, "usado": False})
@@ -1145,7 +1160,7 @@ while rodando:
                     raw = serial_port.readline()
                     dado = raw.decode("utf-8").strip()
 
-                    if dado in ["A","D","G","K"]:
+                    if dado in ["A", "D", "F", "G", "K"]:
                         toque = dado
                         tocar_som(dado)
         except UnicodeDecodeError:
