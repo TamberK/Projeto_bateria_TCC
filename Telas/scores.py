@@ -1,7 +1,8 @@
 import json
 import os
 
-ARQUIVO_SCORE = "scores.json"
+_PASTA_SCORES = os.path.dirname(os.path.abspath(__file__))
+ARQUIVO_SCORE = os.path.join(_PASTA_SCORES, "scores.json")
 NIVEIS_VALIDOS = ("1", "2", "3")
 
 
@@ -47,8 +48,10 @@ def _estrutura_vazia():
     return {"1": [], "2": [], "3": [], "legado": []}
 
 
-def _ler_estrutura_scores(caminho=ARQUIVO_SCORE):
+def _ler_estrutura_scores(caminho=None):
     """Lê os rankings por nível, preservando registros antigos no bloco 'legado'."""
+    if caminho is None:
+        caminho = ARQUIVO_SCORE
     if not os.path.exists(caminho):
         return _estrutura_vazia()
     try:

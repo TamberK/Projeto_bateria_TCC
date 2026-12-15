@@ -4,7 +4,14 @@ import math
 import random
 import os
 import atexit
-from menu import menu
+from menu import (
+    menu,
+    NIVEIS_RANKING,
+    rect_opcao_ranking,
+    processar_clique_combo_ranking,
+    desenhar_combo_ranking,
+    desenhar_painel_ranking,
+)
 from desempenho import tela_desempenho
 from scores import salvar_score, carregar_scores
 
@@ -444,77 +451,20 @@ def reiniciar_partida():
     grupos_notas.clear()
     proximo_grupo_id = 1
 
-NIVEIS_RANKING = (1, 2, 3)
 COMBO_RANKING_RECT = pygame.Rect(780, 222, 270, 36)
-COMBO_RANKING_INICIAL_RECT = pygame.Rect(690, 212, 280, 36)
+COMBO_RANKING_INICIAL_RECT = pygame.Rect(690, 212, 310, 36)
 
 
 def _rect_opcao_ranking(idx, combo_rect=COMBO_RANKING_RECT):
-    """Retorna o retângulo de uma opção aberta na caixa de seleção de ranking."""
-    return pygame.Rect(
-        combo_rect.x,
-        combo_rect.bottom + idx * 34,
-        combo_rect.width,
-        34,
-    )
+    return rect_opcao_ranking(idx, combo_rect)
 
 
 def _processar_clique_combo_ranking(pos, ranking_nivel, dropdown_aberto, combo_rect=COMBO_RANKING_RECT):
-    """Trata cliques na caixa de seleção de ranking sem alterar a dificuldade da partida."""
-    if dropdown_aberto:
-        for idx, niv in enumerate(NIVEIS_RANKING):
-            if _rect_opcao_ranking(idx, combo_rect).collidepoint(pos):
-                return niv, False, (niv != ranking_nivel)
-        return ranking_nivel, False, False
-
-    if combo_rect.collidepoint(pos):
-        return ranking_nivel, True, False
-    return ranking_nivel, False, False
+    return processar_clique_combo_ranking(pos, ranking_nivel, dropdown_aberto, combo_rect)
 
 
 def _desenhar_combo_ranking(ranking_nivel, dropdown_aberto, pos_mouse, combo_rect=COMBO_RANKING_RECT):
-    """Desenha a caixa de seleção de nível do ranking."""
-    hover_header = combo_rect.collidepoint(pos_mouse)
-    cor_borda = (0, 210, 255) if (dropdown_aberto or hover_header) else (0, 140, 220)
-    pygame.draw.rect(tela, (22, 26, 48), combo_rect, border_radius=8)
-    pygame.draw.rect(tela, cor_borda, combo_rect, 2, border_radius=8)
-
-    label = f"Ranking do Nível {ranking_nivel}"
-    txt_surf = fonte_menu_sub.render(label, True, BRANCO)
-    tela.blit(
-        txt_surf,
-        (combo_rect.x + 12, combo_rect.y + (combo_rect.height - txt_surf.get_height()) // 2),
-    )
-
-    cx = combo_rect.right - 20
-    cy = combo_rect.centery
-    if dropdown_aberto:
-        pontos_seta = [(cx - 6, cy + 3), (cx + 6, cy + 3), (cx, cy - 4)]
-    else:
-        pontos_seta = [(cx - 6, cy - 3), (cx + 6, cy - 3), (cx, cy + 4)]
-    pygame.draw.polygon(tela, (0, 210, 255), pontos_seta)
-
-    if dropdown_aberto:
-        for idx, niv in enumerate(NIVEIS_RANKING):
-            item_rect = _rect_opcao_ranking(idx, combo_rect)
-            hover = item_rect.collidepoint(pos_mouse)
-            selecionado = (niv == ranking_nivel)
-            if hover:
-                cor_fundo = (40, 62, 105)
-            elif selecionado:
-                cor_fundo = (25, 42, 72)
-            else:
-                cor_fundo = (16, 20, 38)
-
-            pygame.draw.rect(tela, cor_fundo, item_rect, border_radius=6)
-            pygame.draw.rect(tela, (0, 170, 255), item_rect, 1, border_radius=6)
-
-            cor_txt = (0, 255, 120) if selecionado else BRANCO
-            item_surf = fonte_menu_sub.render(f"Ranking do Nível {niv}", True, cor_txt)
-            tela.blit(
-                item_surf,
-                (item_rect.x + 12, item_rect.y + (item_rect.height - item_surf.get_height()) // 2),
-            )
+    desenhar_combo_ranking(tela, ranking_nivel, dropdown_aberto, pos_mouse, fonte_menu_sub, combo_rect)
 
 
 def _desenhar_painel_ranking(
@@ -527,48 +477,21 @@ def _desenhar_painel_ranking(
     anim_tempo=None,
     combo_rect=COMBO_RANKING_RECT,
 ):
-    """Renderiza título dinâmico, lista dos 5 primeiros colocados e caixa de seleção de nível."""
-    _texto_est(
-        f"RANKING – NÍVEL {ranking_nivel}",
-        fonte,
-        (0, 170, 255),
-        BRANCO,
-        PRETO,
+    desenhar_painel_ranking(
+        tela,
         x_base,
         y_base,
+        ranking_nivel,
+        scores_lista,
+        dropdown_aberto,
+        pos_mouse,
+        fonte,
+        fonte_menu_opcao,
+        fonte_menu_sub,
+        combo_rect,
+        anim_tempo=anim_tempo,
+        largura_tela=LARGURA,
     )
-
-    if not scores_lista:
-        aviso_vazio = fonte_menu_sub.render("Sem pontuações neste nível", True, (180, 190, 215))
-        tela.blit(aviso_vazio, (x_base, y_base + 96))
-
-    for i, s in enumerate(scores_lista[:5]):
-        if anim_tempo is None:
-            x = x_base
-        else:
-            delay = i * 12
-            progresso = max(0, min(1, (anim_tempo - delay) / 20))
-            x_inicial = LARGURA + 100
-            x = x_inicial + (x_base - x_inicial) * progresso
-
-        y = y_base + 94 + i * 30
-
-        if i == 0:
-            cor = (255, 215, 0)
-            texto = f"👑 1. {s['nome']} - {s['score']}"
-        elif i == 1:
-            cor = (192, 192, 192)
-            texto = f"2. {s['nome']} - {s['score']}"
-        elif i == 2:
-            cor = (205, 127, 50)
-            texto = f"3. {s['nome']} - {s['score']}"
-        else:
-            cor = BRANCO
-            texto = f"{i+1}. {s['nome']} - {s['score']}"
-
-        _texto_est(texto, fonte_menu_opcao, cor, PRETO, PRETO, int(x), y)
-
-    _desenhar_combo_ranking(ranking_nivel, dropdown_aberto, pos_mouse, combo_rect=combo_rect)
 
 
 def tela_dificuldade(pode_voltar_final=False):
